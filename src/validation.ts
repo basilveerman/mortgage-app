@@ -38,10 +38,18 @@ export function validateScenario(
     msgs.push({ field: 'helocInitialDraw', message: 'Total borrowing exceeds 80% of home value', severity: 'warning' });
   }
 
-  if (scenario.mortgageRate < 0) {
+  if (scenario.amortizationYears < 1 || scenario.amortizationYears > 30) {
+    msgs.push({ field: 'amortizationYears', message: 'Amortization must be 1-30 years', severity: 'error' });
+  }
+
+  if (mortgage > 0 && scenario.mortgageRate <= 0) {
+    msgs.push({ field: 'mortgageRate', message: 'Mortgage rate is required', severity: 'error' });
+  } else if (scenario.mortgageRate < 0) {
     msgs.push({ field: 'mortgageRate', message: 'Mortgage rate cannot be negative', severity: 'error' });
   }
-  if (scenario.helocRate < 0) {
+  if ((scenario.helocInitialDraw > 0 || scenario.smithManoeuvre) && scenario.helocRate <= 0) {
+    msgs.push({ field: 'helocRate', message: 'HELOC rate is required', severity: 'error' });
+  } else if (scenario.helocRate < 0) {
     msgs.push({ field: 'helocRate', message: 'HELOC rate cannot be negative', severity: 'error' });
   }
 
@@ -52,13 +60,10 @@ export function validateGlobal(global: GlobalParams): ValidationMessage[] {
   const msgs: ValidationMessage[] = [];
 
   if (global.homePrice <= 0) {
-    msgs.push({ field: 'homePrice', message: 'Home price must be positive', severity: 'error' });
+    msgs.push({ field: 'homePrice', message: 'Home price is required', severity: 'error' });
   }
   if (global.capital < 0) {
     msgs.push({ field: 'capital', message: 'Capital cannot be negative', severity: 'error' });
-  }
-  if (global.amortizationYears < 1 || global.amortizationYears > 30) {
-    msgs.push({ field: 'amortizationYears', message: 'Amortization must be 1-30 years', severity: 'error' });
   }
   if (global.investmentReturnRate < -100) {
     msgs.push({ field: 'investmentReturnRate', message: 'Investment return rate too low', severity: 'error' });

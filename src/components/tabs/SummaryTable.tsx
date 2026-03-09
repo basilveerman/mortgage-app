@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GlobalParams, ScenarioParams, SimulationSnapshot } from '../../types';
+import type { ScenarioParams, SimulationSnapshot } from '../../types';
 import { SCENARIO_COLORS } from '../../types';
 
 const HORIZONS = [
@@ -38,13 +38,11 @@ const ROWS: Row[] = [
 export default function SummaryTable({
   results,
   scenarios,
-  globalParams,
 }: {
   results: Record<string, SimulationSnapshot[]>;
   scenarios: ScenarioParams[];
-  globalParams: GlobalParams;
 }) {
-  const maxMonths = globalParams.amortizationYears * 12;
+  const maxMonths = Math.max(...scenarios.map(s => s.amortizationYears * 12));
   const availableHorizons = HORIZONS.filter(h => h.months <= maxMonths);
   const [horizon, setHorizon] = useState(availableHorizons.find(h => h.months === 120) ?? availableHorizons[availableHorizons.length - 1]);
 

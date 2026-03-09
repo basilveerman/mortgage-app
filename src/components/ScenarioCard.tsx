@@ -1,3 +1,4 @@
+import { useState, useEffect, useRef } from 'react';
 import type { ScenarioParams } from '../types';
 import { SCENARIO_COLORS } from '../types';
 import { useAppStateContext } from '../hooks/useAppState';
@@ -24,7 +25,7 @@ export default function ScenarioCard({
 
   const mortgage = Math.max(0, g.homePrice - scenario.downPayment);
   const r = effMonthlyRate(scenario.mortgageRate / 100);
-  const monthlyPayment = mortgage > 0 ? calcMonthlyPayment(mortgage, r, g.amortizationYears * 12) : 0;
+  const monthlyPayment = mortgage > 0 ? calcMonthlyPayment(mortgage, r, scenario.amortizationYears * 12) : 0;
   const initialInvestment = Math.max(0, g.capital - scenario.downPayment) + scenario.helocInitialDraw;
 
   const errorFor = (field: string) => errors.filter(e => e.field === field);
@@ -71,6 +72,12 @@ export default function ScenarioCard({
           onChange={v => update({ mortgageRate: v })}
           step={0.01}
           errors={errorFor('mortgageRate')}
+        />
+        <NumericField
+          label="Amortization (years)"
+          value={scenario.amortizationYears}
+          onChange={v => update({ amortizationYears: v })}
+          errors={errorFor('amortizationYears')}
         />
         <NumericField
           label="HELOC Draw ($)"
@@ -132,14 +139,39 @@ function NumericField({
   step?: number;
   errors?: { message: string; severity: string }[];
 }) {
+  const [display, setDisplay] = useState(value === 0 ? '' : String(value));
+  const isFocused = useRef(false);
+
+  useEffect(() => {
+    if (!isFocused.current) {
+      setDisplay(value === 0 ? '' : String(value));
+    }
+  }, [value]);
+
   return (
     <div>
       <label className="block text-xs text-gray-600">{label}</label>
       <input
         type="number"
         step={step}
-        value={value}
-        onChange={e => onChange(parseFloat(e.target.value) || 0)}
+        value={display}
+        placeholder="0"
+        onFocus={() => { isFocused.current = true; }}
+        onChange={e => {
+          setDisplay(e.target.value);
+          const num = parseFloat(e.target.value);
+          onChange(isNaN(num) ? 0 : num);
+        }}
+        onBlur={() => {
+          isFocused.current = false;
+          const num = parseFloat(display);
+          if (isNaN(num) || num === 0) {
+            setDisplay('');
+            onChange(0);
+          } else {
+            setDisplay(String(num));
+          }
+        }}
         className={`w-full border rounded px-2 py-1 text-sm ${
           errors.some(e => e.severity === 'error')
             ? 'border-red-400 bg-red-50'

@@ -2,7 +2,6 @@
 export interface GlobalParams {
   homePrice: number;
   capital: number;
-  amortizationYears: number;
   homeAppreciationRate: number;
   investmentReturnRate: number;
   taxRate: number;
@@ -14,6 +13,7 @@ export interface ScenarioParams {
   name: string;
   downPayment: number;
   mortgageRate: number;
+  amortizationYears: number;
   helocInitialDraw: number;
   helocRate: number;
   smithManoeuvre: boolean;

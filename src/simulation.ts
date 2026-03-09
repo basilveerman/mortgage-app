@@ -21,14 +21,17 @@ export function simulate(
   maxMonthsOverride?: number
 ): Map<string, SimulationSnapshot[]> {
   const invReturnAnnual = overrideReturnRate ?? pct(global.investmentReturnRate);
-  const amortMonths = maxMonthsOverride ?? global.amortizationYears * 12;
+  const maxAmortMonths = maxMonthsOverride ?? Math.max(...scenarios.map(sc => sc.amortizationYears * 12));
   const invMr = Math.pow(1 + invReturnAnnual, 1 / 12) - 1;
   const homeMr = Math.pow(1 + pct(global.homeAppreciationRate), 1 / 12) - 1;
 
   const mortRates = new Map<string, number>();
   const mortPayments = new Map<string, number>();
+  const amortMonthsMap = new Map<string, number>();
 
   for (const sc of scenarios) {
+    const scAmortMonths = sc.amortizationYears * 12;
+    amortMonthsMap.set(sc.id, scAmortMonths);
     const mortgage = global.homePrice - sc.downPayment;
     if (mortgage <= 0) {
       mortRates.set(sc.id, 0);
@@ -36,7 +39,7 @@ export function simulate(
     } else {
       const r = effMonthlyRate(pct(sc.mortgageRate));
       mortRates.set(sc.id, r);
-      mortPayments.set(sc.id, calcMonthlyPayment(mortgage, r, amortMonths));
+      mortPayments.set(sc.id, calcMonthlyPayment(mortgage, r, scAmortMonths));
     }
   }
 
@@ -77,7 +80,7 @@ export function simulate(
     results.set(sc.id, []);
   }
 
-  for (let mo = 1; mo <= amortMonths; mo++) {
+  for (let mo = 1; mo <= maxAmortMonths; mo++) {
     const moOutflows = new Map<string, number>();
 
     for (const sc of scenarios) {

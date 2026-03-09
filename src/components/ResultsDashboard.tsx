@@ -48,10 +48,10 @@ export default function ResultsDashboard() {
       </div>
       <div className="p-4">
         {activeTab === 'Summary' && (
-          <SummaryTable results={resultsMap} scenarios={state.scenarios} globalParams={state.globalParams} />
+          <SummaryTable results={resultsMap} scenarios={state.scenarios} />
         )}
         {activeTab === 'Net Worth' && (
-          <NetWorthChart results={resultsMap} scenarios={state.scenarios} globalParams={state.globalParams} />
+          <NetWorthChart results={resultsMap} scenarios={state.scenarios} />
         )}
         {activeTab === 'Cash Flow' && (
           <CashFlowChart results={resultsMap} scenarios={state.scenarios} />

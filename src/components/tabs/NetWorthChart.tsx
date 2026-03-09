@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ReferenceLine, ResponsiveContainer, Legend } from 'recharts';
-import type { GlobalParams, ScenarioParams, SimulationSnapshot } from '../../types';
+import type { ScenarioParams, SimulationSnapshot } from '../../types';
 import { SCENARIO_COLORS } from '../../types';
 
 function fmtCurrency(n: number): string {
@@ -12,14 +12,12 @@ function fmtCurrency(n: number): string {
 export default function NetWorthChart({
   results,
   scenarios,
-  globalParams,
 }: {
   results: Record<string, SimulationSnapshot[]>;
   scenarios: ScenarioParams[];
-  globalParams: GlobalParams;
 }) {
   const data = useMemo(() => {
-    const maxMonths = globalParams.amortizationYears * 12;
+    const maxMonths = Math.max(...scenarios.map(s => s.amortizationYears * 12));
     const points: Record<string, number | string>[] = [];
     for (let m = 0; m < maxMonths; m++) {
       const point: Record<string, number | string> = { month: m + 1 };
@@ -32,7 +30,7 @@ export default function NetWorthChart({
       points.push(point);
     }
     return points;
-  }, [results, scenarios, globalParams.amortizationYears]);
+  }, [results, scenarios]);
 
   return (
     <div>

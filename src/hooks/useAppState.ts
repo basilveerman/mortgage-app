@@ -7,41 +7,33 @@ function genId(): string {
 }
 
 export const DEFAULT_GLOBAL: GlobalParams = {
-  homePrice: 1_700_000,
-  capital: 850_000,
-  amortizationYears: 25,
-  homeAppreciationRate: 2,
-  investmentReturnRate: 9,
-  taxRate: 48,
+  homePrice: 0,
+  capital: 0,
+  homeAppreciationRate: 3,
+  investmentReturnRate: 7,
+  taxRate: 30,
 };
 
 export function createDefaultScenarios(): ScenarioParams[] {
   return [
     {
       id: genId(),
-      name: 'A: Large Down Payment',
-      downPayment: 850_000,
-      mortgageRate: 4.19,
+      name: 'Scenario 1',
+      downPayment: 0,
+      mortgageRate: 4.5,
+      amortizationYears: 25,
       helocInitialDraw: 0,
-      helocRate: 6.45,
+      helocRate: 6.5,
       smithManoeuvre: false,
     },
     {
       id: genId(),
-      name: 'B: Small Down + Invest',
-      downPayment: 400_000,
-      mortgageRate: 4.09,
+      name: 'Scenario 2',
+      downPayment: 0,
+      mortgageRate: 4.5,
+      amortizationYears: 25,
       helocInitialDraw: 0,
-      helocRate: 6.45,
-      smithManoeuvre: false,
-    },
-    {
-      id: genId(),
-      name: 'C: Large Down + HELOC',
-      downPayment: 850_000,
-      mortgageRate: 4.19,
-      helocInitialDraw: 450_000,
-      helocRate: 6.45,
+      helocRate: 6.5,
       smithManoeuvre: false,
     },
   ];
@@ -54,18 +46,8 @@ function createDefaultState(): AppState {
   };
 }
 
-function createBlankScenarios(): ScenarioParams[] {
-  return [
-    { id: genId(), name: 'Scenario 1', downPayment: 0, mortgageRate: 0, helocInitialDraw: 0, helocRate: 0, smithManoeuvre: false },
-    { id: genId(), name: 'Scenario 2', downPayment: 0, mortgageRate: 0, helocInitialDraw: 0, helocRate: 0, smithManoeuvre: false },
-  ];
-}
-
 function createBlankState(): AppState {
-  return {
-    globalParams: { homePrice: 0, capital: 0, amortizationYears: 25, homeAppreciationRate: 0, investmentReturnRate: 0, taxRate: 0 },
-    scenarios: createBlankScenarios(),
-  };
+  return createDefaultState();
 }
 
 function appReducer(state: AppState, action: AppAction): AppState {
@@ -77,10 +59,11 @@ function appReducer(state: AppState, action: AppAction): AppState {
       const newSc: ScenarioParams = {
         id: genId(),
         name: `Scenario ${state.scenarios.length + 1}`,
-        downPayment: state.globalParams.capital,
-        mortgageRate: 4,
+        downPayment: 0,
+        mortgageRate: 4.5,
+        amortizationYears: 25,
         helocInitialDraw: 0,
-        helocRate: 6.45,
+        helocRate: 6.5,
         smithManoeuvre: false,
       };
       return { ...state, scenarios: [...state.scenarios, newSc] };
@@ -134,12 +117,75 @@ function saveToStorage(state: AppState) {
   } catch { /* ignore */ }
 }
 
+// Compact URL encoding: short keys + omit defaults
+const DEFAULT_SCENARIO = { dp: 0, mr: 4.5, ay: 25, hd: 0, hr: 6.5, sm: false };
+
+function compactState(state: AppState): object {
+  const g = state.globalParams;
+  const dg = DEFAULT_GLOBAL;
+  const cg: Record<string, unknown> = {};
+  if (g.homePrice !== dg.homePrice) cg.hp = g.homePrice;
+  if (g.capital !== dg.capital) cg.c = g.capital;
+  if (g.homeAppreciationRate !== dg.homeAppreciationRate) cg.ha = g.homeAppreciationRate;
+  if (g.investmentReturnRate !== dg.investmentReturnRate) cg.ir = g.investmentReturnRate;
+  if (g.taxRate !== dg.taxRate) cg.tr = g.taxRate;
+
+  const ds = DEFAULT_SCENARIO;
+  const cs = state.scenarios.map(s => {
+    const sc: Record<string, unknown> = { n: s.name };
+    if (s.downPayment !== ds.dp) sc.dp = s.downPayment;
+    if (s.mortgageRate !== ds.mr) sc.mr = s.mortgageRate;
+    if (s.amortizationYears !== ds.ay) sc.ay = s.amortizationYears;
+    if (s.helocInitialDraw !== ds.hd) sc.hd = s.helocInitialDraw;
+    if (s.helocRate !== ds.hr) sc.hr = s.helocRate;
+    if (s.smithManoeuvre !== ds.sm) sc.sm = s.smithManoeuvre;
+    return sc;
+  });
+
+  return { g: cg, s: cs };
+}
+
+function expandState(compact: { g?: Record<string, unknown>; s?: unknown[] }): AppState | null {
+  if (!compact.s || !Array.isArray(compact.s) || compact.s.length < 2) return null;
+  const cg = (compact.g ?? {}) as Record<string, number>;
+  const dg = DEFAULT_GLOBAL;
+  const ds = DEFAULT_SCENARIO;
+
+  const globalParams: GlobalParams = {
+    homePrice: cg.hp ?? dg.homePrice,
+    capital: cg.c ?? dg.capital,
+    homeAppreciationRate: cg.ha ?? dg.homeAppreciationRate,
+    investmentReturnRate: cg.ir ?? dg.investmentReturnRate,
+    taxRate: cg.tr ?? dg.taxRate,
+  };
+
+  const scenarios: ScenarioParams[] = compact.s.map((cs: unknown, i: number) => {
+    const c = cs as Record<string, unknown>;
+    return {
+      id: genId(),
+      name: (c.n as string) ?? `Scenario ${i + 1}`,
+      downPayment: (c.dp as number) ?? ds.dp,
+      mortgageRate: (c.mr as number) ?? ds.mr,
+      amortizationYears: (c.ay as number) ?? ds.ay,
+      helocInitialDraw: (c.hd as number) ?? ds.hd,
+      helocRate: (c.hr as number) ?? ds.hr,
+      smithManoeuvre: (c.sm as boolean) ?? ds.sm,
+    };
+  });
+
+  return { globalParams, scenarios };
+}
+
 function loadFromUrl(): AppState | null {
   try {
     const hash = window.location.hash.slice(1);
     if (!hash) return null;
     const json = atob(hash);
     const parsed = JSON.parse(json);
+    // Support both compact format (has g/s keys) and legacy format (has globalParams/scenarios)
+    if (parsed.g !== undefined || parsed.s !== undefined) {
+      return expandState(parsed);
+    }
     if (parsed.globalParams && Array.isArray(parsed.scenarios) && parsed.scenarios.length >= 2) {
       return parsed;
     }
@@ -149,7 +195,7 @@ function loadFromUrl(): AppState | null {
 
 function saveToUrl(state: AppState) {
   try {
-    const json = JSON.stringify(state);
+    const json = JSON.stringify(compactState(state));
     const hash = btoa(json);
     window.history.replaceState(null, '', '#' + hash);
   } catch { /* ignore */ }

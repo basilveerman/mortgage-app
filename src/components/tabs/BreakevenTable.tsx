@@ -22,7 +22,7 @@ export default function BreakevenTable({
     }
   }
 
-  const maxMonths = globalParams.amortizationYears * 12;
+  const maxMonths = Math.max(...scenarios.map(s => s.amortizationYears * 12));
   const availableHorizons = HORIZONS.filter(h => h.months <= maxMonths);
 
   const breakevenData = useMemo(() => {

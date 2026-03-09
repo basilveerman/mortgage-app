@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useAppStateContext } from '../hooks/useAppState';
 import { validateGlobal } from '../validation';
 
@@ -30,8 +30,6 @@ export default function GlobalParamsPanel() {
             <span>|</span>
             <span>{formatCurrency(g.capital)} capital</span>
             <span>|</span>
-            <span>{g.amortizationYears}yr amort</span>
-            <span>|</span>
             <span>{formatPercent(g.investmentReturnRate)} return</span>
             <span>|</span>
             <span>{formatPercent(g.homeAppreciationRate)} appreciation</span>
@@ -55,7 +53,7 @@ export default function GlobalParamsPanel() {
           Collapse
         </button>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <Field
           label="Home Price ($)"
           value={g.homePrice}
@@ -67,12 +65,6 @@ export default function GlobalParamsPanel() {
           value={g.capital}
           onChange={v => setGlobalParams({ capital: v })}
           error={errorFor('capital')}
-        />
-        <Field
-          label="Amortization (years)"
-          value={g.amortizationYears}
-          onChange={v => setGlobalParams({ amortizationYears: v })}
-          error={errorFor('amortizationYears')}
         />
         <Field
           label="Home Appreciation (%)"
@@ -113,16 +105,43 @@ function Field({
   error?: { message: string; severity: string };
   step?: number;
 }) {
+  const [display, setDisplay] = useState(value === 0 ? '' : String(value));
+  const isFocused = useRef(false);
+
+  useEffect(() => {
+    if (!isFocused.current) {
+      setDisplay(value === 0 ? '' : String(value));
+    }
+  }, [value]);
+
   return (
     <div>
       <label className="block text-xs font-medium text-gray-600 mb-1">{label}</label>
       <input
         type="number"
         step={step}
-        value={value}
-        onChange={e => onChange(parseFloat(e.target.value) || 0)}
+        value={display}
+        placeholder="0"
+        onFocus={() => { isFocused.current = true; }}
+        onChange={e => {
+          setDisplay(e.target.value);
+          const num = parseFloat(e.target.value);
+          onChange(isNaN(num) ? 0 : num);
+        }}
+        onBlur={() => {
+          isFocused.current = false;
+          const num = parseFloat(display);
+          if (isNaN(num) || num === 0) {
+            setDisplay('');
+            onChange(0);
+          } else {
+            setDisplay(String(num));
+          }
+        }}
         className={`w-full border rounded px-2 py-1 text-sm ${
-          error ? 'border-red-400 bg-red-50' : 'border-gray-300'
+          error?.severity === 'error' ? 'border-red-400 bg-red-50'
+            : error ? 'border-amber-400 bg-amber-50'
+            : 'border-gray-300'
         }`}
       />
       {error && (
