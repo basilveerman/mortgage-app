@@ -1,236 +1,181 @@
-import { useReducer, useEffect, useCallback, createContext, useContext } from 'react';
-import type { AppState, AppAction, GlobalParams, ScenarioParams } from '../types';
+import { useEffect, useState } from 'react'
+import type { AppState, ScenarioParams } from '../types'
+const key = 'mortgage-scenario-analyzer'
 
-let nextId = 1;
-function genId(): string {
-  return `sc-${nextId++}-${Date.now().toString(36)}`;
-}
-
-export const DEFAULT_GLOBAL: GlobalParams = {
-  homePrice: 0,
-  capital: 0,
+const defaults = {
+  capital: 200000,
+  reserve: 15000,
+  homePrice: 800000,
+  budget: 5500,
+  years: 10,
   homeAppreciationRate: 3,
-  investmentReturnRate: 7,
+  investmentReturnRate: 5,
   taxRate: 30,
-};
-
-export function createDefaultScenarios(): ScenarioParams[] {
-  return [
-    {
-      id: genId(),
-      name: 'Scenario 1',
-      downPayment: 0,
-      mortgageRate: 4.5,
-      amortizationYears: 25,
-      helocInitialDraw: 0,
-      helocRate: 6.5,
-      smithManoeuvre: false,
-    },
-    {
-      id: genId(),
-      name: 'Scenario 2',
-      downPayment: 0,
-      mortgageRate: 4.5,
-      amortizationYears: 25,
-      helocInitialDraw: 0,
-      helocRate: 6.5,
-      smithManoeuvre: false,
-    },
-  ];
+  premiumTax: 0,
+  inflation: 2,
+  firstBuyer: false,
+  rateShift: 0,
 }
-
-function createDefaultState(): AppState {
+export function option(
+  kind: ScenarioParams['kind'],
+  name: string,
+): ScenarioParams {
   return {
-    globalParams: { ...DEFAULT_GLOBAL },
-    scenarios: createDefaultScenarios(),
-  };
-}
-
-function createBlankState(): AppState {
-  return createDefaultState();
-}
-
-function appReducer(state: AppState, action: AppAction): AppState {
-  switch (action.type) {
-    case 'setGlobalParams':
-      return { ...state, globalParams: { ...state.globalParams, ...action.params } };
-    case 'addScenario': {
-      if (state.scenarios.length >= 6) return state;
-      const newSc: ScenarioParams = {
-        id: genId(),
-        name: `Scenario ${state.scenarios.length + 1}`,
-        downPayment: 0,
-        mortgageRate: 4.5,
-        amortizationYears: 25,
-        helocInitialDraw: 0,
-        helocRate: 6.5,
-        smithManoeuvre: false,
-      };
-      return { ...state, scenarios: [...state.scenarios, newSc] };
-    }
-    case 'duplicateScenario': {
-      if (state.scenarios.length >= 6) return state;
-      const src = state.scenarios.find(s => s.id === action.id);
-      if (!src) return state;
-      const dup = { ...src, id: genId(), name: `${src.name} (copy)` };
-      return { ...state, scenarios: [...state.scenarios, dup] };
-    }
-    case 'deleteScenario': {
-      if (state.scenarios.length <= 2) return state;
-      return { ...state, scenarios: state.scenarios.filter(s => s.id !== action.id) };
-    }
-    case 'updateScenario':
-      return {
-        ...state,
-        scenarios: state.scenarios.map(s =>
-          s.id === action.id ? { ...s, ...action.params } : s
-        ),
-      };
-    case 'loadState':
-      return action.state;
-    case 'clearState':
-      return createBlankState();
-    case 'resetDefaults':
-      return createDefaultState();
-    default:
-      return state;
+    id: Math.random().toString(36).slice(2),
+    name,
+    kind,
+    price: 0,
+    downPayment: 160000,
+    mortgageRate: kind === 'fixed' ? 4.5 : 4.2,
+    term: 5,
+    renewal: 4.5,
+    amortizationYears: 25,
+    newBuild: false,
+    helocInitialDraw: 0,
+    helocRate: 6.5,
+    smithManoeuvre: false,
+    deductible: false,
+    rent: 3100,
+    escalation: 2.5,
+    tenantInsurance: 30,
+    utilities: kind === 'rent' ? 100 : 200,
+    moving: 1000,
+    transfer: 12000,
+    closing: 2500,
+    propertyTax: 4500,
+    insurance: 120,
+    maintenance: 400,
+    condo: 0,
+    selling: 4,
+    exit: 1500,
   }
 }
 
-const STORAGE_KEY = 'mortgage-scenario-analyzer';
+export function example(): AppState {
+  return {
+    globalParams: defaults,
+    scenarios: [
+      option('fixed', 'Fixed'),
+      option('variable', 'Adjustable'),
+      option('rent', 'Rent & invest'),
+    ],
+  }
+}
 
-function loadFromStorage(): AppState | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (parsed.globalParams && Array.isArray(parsed.scenarios) && parsed.scenarios.length >= 2) {
-      return parsed;
+function merge<T extends object>(base: T, raw: Record<string, unknown>) {
+  const out = { ...base }
+  for (const k of Object.keys(base) as (keyof T & string)[]) {
+    const v = raw[k]
+    if (typeof v !== typeof base[k]) continue
+    if (typeof v === 'number') {
+      const signed = [
+        'rateShift',
+        'investmentReturnRate',
+        'homeAppreciationRate',
+        'inflation',
+        'escalation',
+      ].includes(k)
+      const integer = ['years', 'amortizationYears', 'term'].includes(k)
+      const cap = integer
+        ? k === 'term'
+          ? 10
+          : 30
+        : /Rate|Tax$|inflation|escalation|selling|Shift/.test(k) &&
+            k !== 'propertyTax'
+          ? 100
+          : 1e9
+      if (
+        !Number.isFinite(v) ||
+        v > cap ||
+        v < (integer ? 1 : signed ? -99 : 0) ||
+        (integer && !Number.isInteger(v))
+      )
+        continue
     }
-  } catch { /* ignore */ }
-  return null;
+    out[k] = v as T[typeof k]
+  }
+  return out
 }
-
-function saveToStorage(state: AppState) {
+function restore(value: string): AppState | null {
+  const data = JSON.parse(value)
+  const list = data.s ?? data.scenarios
+  if (!Array.isArray(list) || list.length < 2 || list.length > 6) return null
+  const g = data.g
+  const globalParams = merge(
+    defaults,
+    g
+      ? {
+          homePrice: g.hp ?? 0,
+          capital: g.c ?? 0,
+          homeAppreciationRate: g.ha,
+          investmentReturnRate: g.ir ?? 7,
+          taxRate: g.tr,
+        }
+      : data.globalParams,
+  )
+  const legacy = !('budget' in (data.globalParams ?? {}))
+  if (legacy) globalParams.reserve = 0
+  const scenarios = list.map((v, i) => {
+    const base = option('fixed', 'Option ' + (i + 1))
+    if (legacy)
+      Object.assign(base, {
+        downPayment: 0,
+        transfer: 0,
+        closing: 0,
+        moving: 0,
+      })
+    const s = merge(
+      base,
+      data.s
+        ? {
+            name: v.n,
+            downPayment: v.dp,
+            mortgageRate: v.mr,
+            amortizationYears: v.ay,
+            helocInitialDraw: v.hd,
+            helocRate: v.hr,
+            smithManoeuvre: v.sm,
+          }
+        : v,
+    )
+    if (!['fixed', 'rent', 'level', 'variable'].includes(s.kind))
+      s.kind = 'fixed'
+    if (legacy) s.renewal = s.mortgageRate
+    return { ...s, id: base.id }
+  })
+  return { globalParams, scenarios }
+}
+function load() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch { /* ignore */ }
-}
-
-// Compact URL encoding: short keys + omit defaults
-const DEFAULT_SCENARIO = { dp: 0, mr: 4.5, ay: 25, hd: 0, hr: 6.5, sm: false };
-
-function compactState(state: AppState): object {
-  const g = state.globalParams;
-  const dg = DEFAULT_GLOBAL;
-  const cg: Record<string, unknown> = {};
-  if (g.homePrice !== dg.homePrice) cg.hp = g.homePrice;
-  if (g.capital !== dg.capital) cg.c = g.capital;
-  if (g.homeAppreciationRate !== dg.homeAppreciationRate) cg.ha = g.homeAppreciationRate;
-  if (g.investmentReturnRate !== dg.investmentReturnRate) cg.ir = g.investmentReturnRate;
-  if (g.taxRate !== dg.taxRate) cg.tr = g.taxRate;
-
-  const ds = DEFAULT_SCENARIO;
-  const cs = state.scenarios.map(s => {
-    const sc: Record<string, unknown> = { n: s.name };
-    if (s.downPayment !== ds.dp) sc.dp = s.downPayment;
-    if (s.mortgageRate !== ds.mr) sc.mr = s.mortgageRate;
-    if (s.amortizationYears !== ds.ay) sc.ay = s.amortizationYears;
-    if (s.helocInitialDraw !== ds.hd) sc.hd = s.helocInitialDraw;
-    if (s.helocRate !== ds.hr) sc.hr = s.helocRate;
-    if (s.smithManoeuvre !== ds.sm) sc.sm = s.smithManoeuvre;
-    return sc;
-  });
-
-  return { g: cg, s: cs };
-}
-
-function expandState(compact: { g?: Record<string, unknown>; s?: unknown[] }): AppState | null {
-  if (!compact.s || !Array.isArray(compact.s) || compact.s.length < 2) return null;
-  const cg = (compact.g ?? {}) as Record<string, number>;
-  const dg = DEFAULT_GLOBAL;
-  const ds = DEFAULT_SCENARIO;
-
-  const globalParams: GlobalParams = {
-    homePrice: cg.hp ?? dg.homePrice,
-    capital: cg.c ?? dg.capital,
-    homeAppreciationRate: cg.ha ?? dg.homeAppreciationRate,
-    investmentReturnRate: cg.ir ?? dg.investmentReturnRate,
-    taxRate: cg.tr ?? dg.taxRate,
-  };
-
-  const scenarios: ScenarioParams[] = compact.s.map((cs: unknown, i: number) => {
-    const c = cs as Record<string, unknown>;
-    return {
-      id: genId(),
-      name: (c.n as string) ?? `Scenario ${i + 1}`,
-      downPayment: (c.dp as number) ?? ds.dp,
-      mortgageRate: (c.mr as number) ?? ds.mr,
-      amortizationYears: (c.ay as number) ?? ds.ay,
-      helocInitialDraw: (c.hd as number) ?? ds.hd,
-      helocRate: (c.hr as number) ?? ds.hr,
-      smithManoeuvre: (c.sm as boolean) ?? ds.sm,
-    };
-  });
-
-  return { globalParams, scenarios };
-}
-
-function loadFromUrl(): AppState | null {
-  try {
-    const hash = window.location.hash.slice(1);
-    if (!hash) return null;
-    const json = atob(hash);
-    const parsed = JSON.parse(json);
-    // Support both compact format (has g/s keys) and legacy format (has globalParams/scenarios)
-    if (parsed.g !== undefined || parsed.s !== undefined) {
-      return expandState(parsed);
+    const hash = location.hash.slice(1)
+    if (hash) {
+      const saved = restore(
+        hash.startsWith('v2.')
+          ? decodeURIComponent(atob(hash.slice(3)))
+          : atob(hash),
+      )
+      if (saved) return saved
     }
-    if (parsed.globalParams && Array.isArray(parsed.scenarios) && parsed.scenarios.length >= 2) {
-      return parsed;
-    }
-  } catch { /* ignore */ }
-  return null;
-}
-
-function saveToUrl(state: AppState) {
+  } catch {
+    /* fall back to saved state */
+  }
   try {
-    const json = JSON.stringify(compactState(state));
-    const hash = btoa(json);
-    window.history.replaceState(null, '', '#' + hash);
-  } catch { /* ignore */ }
+    return restore(localStorage.getItem(key) ?? '') ?? example()
+  } catch {
+    return example()
+  }
 }
 
 export function useAppState() {
-  const initialState = loadFromUrl() ?? loadFromStorage() ?? createDefaultState();
-  const [state, dispatch] = useReducer(appReducer, initialState);
-
+  const [state, set] = useState(load)
   useEffect(() => {
-    saveToStorage(state);
-    saveToUrl(state);
-  }, [state]);
-
-  const setGlobalParams = useCallback((params: Partial<GlobalParams>) => {
-    dispatch({ type: 'setGlobalParams', params });
-  }, []);
-
-  const addScenario = useCallback(() => dispatch({ type: 'addScenario' }), []);
-  const duplicateScenario = useCallback((id: string) => dispatch({ type: 'duplicateScenario', id }), []);
-  const deleteScenario = useCallback((id: string) => dispatch({ type: 'deleteScenario', id }), []);
-  const updateScenario = useCallback((id: string, params: Partial<ScenarioParams>) => {
-    dispatch({ type: 'updateScenario', id, params });
-  }, []);
-
-  const clearState = useCallback(() => dispatch({ type: 'clearState' }), []);
-  const resetDefaults = useCallback(() => dispatch({ type: 'resetDefaults' }), []);
-
-  return { state, setGlobalParams, addScenario, duplicateScenario, deleteScenario, updateScenario, clearState, resetDefaults };
-}
-
-type AppStateContextType = ReturnType<typeof useAppState>;
-
-export const AppStateContext = createContext<AppStateContextType>(null!);
-
-export function useAppStateContext() {
-  return useContext(AppStateContext);
+    try {
+      localStorage.setItem(key, JSON.stringify(state))
+    } catch {
+      /* storage disabled */
+    }
+    if (location.hash && location.hash !== '#options')
+      history.replaceState(null, '', location.pathname + location.search)
+  }, [state])
+  return { state, set }
 }

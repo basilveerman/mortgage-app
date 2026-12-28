@@ -1,226 +1,151 @@
-import type { GlobalParams, ScenarioParams, SimulationSnapshot } from './types';
+import type { GlobalParams, ScenarioParams } from './types.ts'
+import { purchase, issues } from './validation.ts'
 
-export function effMonthlyRate(nominalAnnual: number): number {
-  return Math.pow(1 + nominalAnnual / 2, 1 / 6) - 1;
+export function monthly(rate: number) {
+  return Math.expm1(Math.log1p(rate / 200) / 6)
 }
 
-export function calcMonthlyPayment(principal: number, r: number, n: number): number {
-  if (r === 0) return principal / n;
-  return (principal * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+export function payment(balance: number, r: number, n: number) {
+  return r === 0 ? balance / n : (balance * r) / -Math.expm1(-n * Math.log1p(r))
 }
 
-/** Convert a percentage to a decimal (e.g., 9 -> 0.09). */
-function pct(v: number): number {
-  return v / 100;
+export function simulate(g: GlobalParams, s: ScenarioParams) {
+  const errors = issues(g, s)
+  if (errors.length) throw new Error(errors.join(' '))
+  const rent = s.kind === 'rent'
+  const { price, loan, upfront, premium } = purchase(g, s)
+  const n = s.amortizationYears * 12
+  const term = s.term * 12
+  const growth = (1 + g.investmentReturnRate / 100) ** (1 / 12)
+  const initial = g.capital - g.reserve - upfront
+  let debt = loan,
+    line = rent ? 0 : s.helocInitialDraw
+  let portfolio = initial + line,
+    cashAdded = 0,
+    borrowed = line
+  let interest = 0,
+    lineInterest = 0,
+    benefit = 0,
+    operating = 0,
+    peak = 0
+  let rate = s.mortgageRate,
+    instalment = 0,
+    triggered = false
+  let gapMonth = 0,
+    depleted = 0
+  const rows = []
+  for (let i = 0; i < g.years * 12; i++) {
+    const month = i + 1
+    const year = Math.floor(i / 12)
+    const factor = (1 + g.inflation / 100) ** year
+    const home = price * (1 + g.homeAppreciationRate / 100) ** (month / 12)
+    const renewal = i > 0 && i % term === 0
+    // Market shock starts in year two. Renewal quotes include the baseline spread.
+    const shift = year ? g.rateShift : 0
+    if (i >= term) rate = Math.max(0, s.renewal + shift)
+    else if (s.kind !== 'fixed') rate = Math.max(0, s.mortgageRate + shift)
+    const r = s.kind === 'fixed' ? monthly(rate) : rate / 1200
+    if (debt > 0 && (!i || renewal || s.kind === 'variable'))
+      instalment = payment(debt, r, n - i)
+    const cost = debt * r
+    if (debt > 0 && instalment <= cost) {
+      // Representative trigger policy: recast to original payoff date.
+      triggered = true
+      instalment = payment(debt, r, n - i)
+    }
+    const principal = i >= n - 1 ? debt : Math.min(debt, instalment - cost)
+    debt = Math.max(0, debt - principal)
+    if (debt < 1e-7) debt = 0
+    interest += cost
+    const lineCost = (line * Math.max(0, s.helocRate + shift)) / 1200
+    lineInterest += lineCost
+    // Combined plan credit above 65% must amortize without readvance.
+    const draw =
+      !rent && s.smithManoeuvre
+        ? Math.min(principal, Math.max(0, price * 0.65 - debt - line))
+        : 0
+    line += draw
+    borrowed += draw
+    const housing =
+      factor *
+        (s.utilities +
+          (rent
+            ? s.tenantInsurance
+            : s.propertyTax / 12 + s.insurance + s.maintenance + s.condo)) +
+      (rent ? s.rent * (1 + s.escalation / 100) ** year : 0)
+    operating += housing
+    const outflow = housing + principal + cost + lineCost
+    peak = Math.max(peak, outflow)
+    const surplus = g.budget - outflow
+    if (!gapMonth && surplus < -0.005) gapMonth = month
+    const refund =
+      s.deductible && month % 12 === 0
+        ? (lineInterest * g.taxRate) / 100 - benefit
+        : 0
+    benefit += refund
+    // End-of-month deposits. Negative balances are unfunded cash, never invested.
+    portfolio += Math.max(0, portfolio) * (growth - 1) + surplus + draw + refund
+    if (!depleted && portfolio < -0.005) depleted = month
+    cashAdded += surplus + refund
+    const equity = home - debt - line
+    const saleCost = rent ? 0 : (home * s.selling) / 100 + s.exit
+    const wealth = equity + portfolio + g.reserve
+    rows.push({
+      month,
+      home,
+      debt,
+      line,
+      equity,
+      portfolio,
+      wealth,
+      afterSale: wealth - saleCost,
+      outflow,
+      peak,
+      interest,
+      lineInterest,
+      benefit,
+      operating,
+      surplus,
+      principal,
+      instalment: principal + cost,
+      rate: rent ? 0 : rate,
+      triggered,
+      gapMonth,
+      depleted,
+      saleCost,
+      initial,
+      cashAdded,
+      borrowed,
+      gains: portfolio - initial - borrowed - cashAdded,
+      sunk:
+        operating +
+        interest +
+        lineInterest -
+        benefit +
+        premium +
+        upfront -
+        (rent ? 0 : s.downPayment) +
+        saleCost,
+    })
+  }
+  return rows
 }
 
-export function simulate(
-  global: GlobalParams,
-  scenarios: ScenarioParams[],
-  overrideReturnRate?: number,
-  maxMonthsOverride?: number
-): Map<string, SimulationSnapshot[]> {
-  const invReturnAnnual = overrideReturnRate ?? pct(global.investmentReturnRate);
-  const maxAmortMonths = maxMonthsOverride ?? Math.max(...scenarios.map(sc => sc.amortizationYears * 12));
-  const invMr = Math.pow(1 + invReturnAnnual, 1 / 12) - 1;
-  const homeMr = Math.pow(1 + pct(global.homeAppreciationRate), 1 / 12) - 1;
+export type Row = ReturnType<typeof simulate>[number]
 
-  const mortRates = new Map<string, number>();
-  const mortPayments = new Map<string, number>();
-  const amortMonthsMap = new Map<string, number>();
-
-  for (const sc of scenarios) {
-    const scAmortMonths = sc.amortizationYears * 12;
-    amortMonthsMap.set(sc.id, scAmortMonths);
-    const mortgage = global.homePrice - sc.downPayment;
-    if (mortgage <= 0) {
-      mortRates.set(sc.id, 0);
-      mortPayments.set(sc.id, 0);
-    } else {
-      const r = effMonthlyRate(pct(sc.mortgageRate));
-      mortRates.set(sc.id, r);
-      mortPayments.set(sc.id, calcMonthlyPayment(mortgage, r, scAmortMonths));
-    }
-  }
-
-  const helocMr = (ratePct: number) => pct(ratePct) / 12;
-
-  interface ScenarioState {
-    mb: number;
-    hb: number;
-    inv: number;
-    canInt: number;
-    helocInt: number;
-    cInit: number;
-    cSav: number;
-    cSmith: number;
-  }
-
-  const state = new Map<string, ScenarioState>();
-  for (const sc of scenarios) {
-    const mortgage = Math.max(0, global.homePrice - sc.downPayment);
-    const ownCapitalInvested = Math.max(0, global.capital - sc.downPayment);
-    const initialInv = ownCapitalInvested + sc.helocInitialDraw;
-
-    state.set(sc.id, {
-      mb: mortgage,
-      hb: sc.helocInitialDraw,
-      inv: initialInv,
-      canInt: 0,
-      helocInt: 0,
-      cInit: initialInv,
-      cSav: 0,
-      cSmith: 0,
-    });
-  }
-
-  let homeVal = global.homePrice;
-  const results = new Map<string, SimulationSnapshot[]>();
-  for (const sc of scenarios) {
-    results.set(sc.id, []);
-  }
-
-  for (let mo = 1; mo <= maxAmortMonths; mo++) {
-    const moOutflows = new Map<string, number>();
-
-    for (const sc of scenarios) {
-      const s = state.get(sc.id)!;
-      const r = mortRates.get(sc.id)!;
-      let out = 0;
-      let canPri = 0;
-
-      if (s.mb > 0.01) {
-        const cInt = s.mb * r;
-        canPri = (mortPayments.get(sc.id)! - cInt);
-        canPri = Math.min(canPri, s.mb);
-        s.mb -= canPri;
-        if (s.mb < 0) s.mb = 0;
-        s.canInt += cInt;
-        out += mortPayments.get(sc.id)!;
-      }
-
-      if (sc.helocInitialDraw > 0 || sc.smithManoeuvre) {
-        const hInt = s.hb * helocMr(sc.helocRate);
-        s.helocInt += hInt;
-        if (sc.smithManoeuvre && canPri > 0) {
-          s.hb += canPri;
-          s.inv += canPri;
-          s.cSmith += canPri;
-        }
-        out += hInt * (1 - pct(global.taxRate));
-      }
-
-      moOutflows.set(sc.id, out);
-    }
-
-    const maxOut = Math.max(...moOutflows.values());
-    for (const sc of scenarios) {
-      const s = state.get(sc.id)!;
-      const sav = maxOut - moOutflows.get(sc.id)!;
-      if (sav > 0.50) {
-        s.inv += sav;
-        s.cSav += sav;
-      }
-    }
-
-    for (const sc of scenarios) {
-      state.get(sc.id)!.inv *= 1 + invMr;
-    }
-
-    homeVal *= 1 + homeMr;
-
-    for (const sc of scenarios) {
-      const s = state.get(sc.id)!;
-      const td = s.mb + s.hb;
-      const grossInt = s.canInt + s.helocInt;
-      const taxBen = s.helocInt * pct(global.taxRate);
-      const cTot = s.cInit + s.cSav + s.cSmith;
-
-      results.get(sc.id)!.push({
-        month: mo,
-        mortgageBalance: s.mb,
-        helocBalance: s.hb,
-        totalDebt: td,
-        homeValue: homeVal,
-        homeEquity: homeVal - td,
-        investmentPortfolio: s.inv,
-        netWorth: homeVal + s.inv - td,
-        cumulativeMortgageInterest: s.canInt,
-        cumulativeHelocInterest: s.helocInt,
-        cumulativeGrossInterest: grossInt,
-        taxBenefit: taxBen,
-        cumulativeAfterTaxInterest: grossInt - taxBen,
-        monthlyOutflow: moOutflows.get(sc.id)!,
-        contributionsInitial: s.cInit,
-        contributionsSavings: s.cSav,
-        contributionsSmith: s.cSmith,
-        contributionsTotal: cTot,
-        investmentGain: s.inv - cTot,
-      });
-    }
-  }
-
-  return results;
-}
-
-export function findBreakeven(
-  global: GlobalParams,
-  scenarios: ScenarioParams[],
-  s1Id: string,
-  s2Id: string,
-  horizonMonths: number
-): { rate: number | null; message: string | null } {
-  let lo = -0.05;
-  let hi = 0.30;
-  const tol = 0.00005;
-
-  const getNw = (rate: number, id: string) => {
-    const res = simulate(global, scenarios, rate, horizonMonths);
-    const snaps = res.get(id)!;
-    return snaps[snaps.length - 1].netWorth;
-  };
-
-  let dLo = getNw(lo, s1Id) - getNw(lo, s2Id);
-  const dHi = getNw(hi, s1Id) - getNw(hi, s2Id);
-
-  if (dLo * dHi > 0) {
-    const winner = dLo > 0 ? s1Id : s2Id;
-    const winnerName = scenarios.find(s => s.id === winner)?.name ?? winner;
-    return { rate: null, message: `${winnerName} dominates across -5% to 30% returns` };
-  }
-
-  for (let i = 0; i < 200; i++) {
-    const mid = (lo + hi) / 2;
-    const dMid = getNw(mid, s1Id) - getNw(mid, s2Id);
-
-    if (Math.abs(dMid) < 0.50 || (hi - lo) < tol) {
-      return { rate: mid, message: null };
-    }
-
-    if (dMid * dLo > 0) {
-      lo = mid;
-      dLo = dMid;
-    } else {
-      hi = mid;
-    }
-  }
-
-  return { rate: (lo + hi) / 2, message: null };
-}
-
-export function sensitivitySweep(
-  global: GlobalParams,
-  scenarios: ScenarioParams[],
-  horizonMonths: number,
-  rates: number[] = [0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.11, 0.12, 0.13]
-): { rate: number; netWorths: Map<string, number> }[] {
-  return rates.map(rate => {
-    const res = simulate(global, scenarios, rate, horizonMonths);
-    const netWorths = new Map<string, number>();
-    for (const sc of scenarios) {
-      const snaps = res.get(sc.id)!;
-      netWorths.set(sc.id, snaps[snaps.length - 1].netWorth);
-    }
-    return { rate, netWorths };
-  });
+export function crossings(values: number[]) {
+  if (values.every((x) => Math.abs(x) < 0.005)) return 'Equal throughout'
+  const hits: string[] = []
+  values.forEach((v, i) => {
+    if (Math.abs(v) < 0.005 && (!i || Math.abs(values[i - 1]) >= 0.005))
+      hits.push(String(i + 1))
+    else if (
+      i &&
+      Math.abs(v) >= 0.005 &&
+      Math.abs(values[i - 1]) >= 0.005 &&
+      v * values[i - 1] < 0
+    )
+      hits.push(String(i + 1))
+  })
+  return hits.length ? hits.join(', ') : 'None'
 }
