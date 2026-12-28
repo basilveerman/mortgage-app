@@ -1,73 +1,13 @@
-# React + TypeScript + Vite
+# Canadian Housing Planner
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Compare renting and investing with fixed, adjustable and fixed-payment variable mortgages. All amounts are nominal CAD. Use Node 24 and run `npm ci`, `npm test`, `npm run lint`, `npm run build` and `npm run preview`. The app lives under /mortgage-app/. Main deploys to GitHub Pages. Revert the release commit on main to roll back.
 
-Currently, two official plugins are available:
+## Model
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Each option starts with identical cash and a flat monthly budget after non-housing expenses. The reserve earns zero. Monthly investment growth precedes deposits. Negative investment balances represent unfunded shortfalls without borrowing charges. After-sale wealth includes reserve, portfolio and home equity less exit costs. The return sensitivity and crossover tables use this same measure. Return crossings are linearly interpolated on a half-point grid and can miss narrow crossings.
 
-## React Compiler
+Standard owner-occupied principal residence, traditional down payment. Minimums and premium tiers follow [FCAC](https://www.canada.ca/en/financial-consumer-agency/services/mortgages/down-payment.html) and [CMHC](https://www.cmhc-schl.gc.ca/consumers/home-buying/mortgage-loan-insurance-for-consumers/cmhc-mortgage-loan-insurance-cost). The December 2024 insured rules allow eligible first-time buyers or qualifying new builds to exceed 25 years up to 30. Enter provincial premium tax, transfer taxes net of rebates, other local costs, penalties and rates manually. This is not underwriting or a lender quote.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Fixed loans compound semi-annually, variable loans monthly. The year-two market shift persists, and the same renewal assumption applies at each term. Level-payment variable loans recast when interest reaches payment. HELOC draws are invested, interest paid from budget, tax deductions optional and credited annually. Readvances are limited to 65% combined against original value. Verify product terms and deductibility independently.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+State stays in browser storage. Copy link embeds all inputs in the fragment. Opening a link replaces the saved comparison. Legacy links retain prices, rates and capital, with new defaults for budget and expenses. Review these before relying on projections.
