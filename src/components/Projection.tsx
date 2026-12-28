@@ -24,14 +24,16 @@ export default function Projection({
         data={data}
         margin={{ top: 12, right: 14, left: 0, bottom: 0 }}
       >
-        <CartesianGrid vertical={false} stroke="#e3e9e6" />
+        <CartesianGrid vertical={false} stroke="var(--divider)" />
         <XAxis
+          stroke="var(--muted)"
           dataKey="month"
           tickFormatter={(m) => (m % 12 === 0 ? m / 12 + 'y' : m + 'm')}
           ticks={Array.from({ length: years }, (_, i) => (i + 1) * 12)}
           minTickGap={24}
         />
         <YAxis
+          stroke="var(--muted)"
           width={65}
           tickFormatter={(n) =>
             new Intl.NumberFormat('en-CA', {
@@ -42,6 +44,13 @@ export default function Projection({
           }
         />
         <Tooltip
+          cursor={{ stroke: 'var(--muted)' }}
+          contentStyle={{
+            backgroundColor: 'var(--surface)',
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+            color: 'var(--text)',
+          }}
           labelFormatter={(n) => 'Month ' + n}
           formatter={(v) => money(Number(v))}
         />
