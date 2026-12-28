@@ -1,3 +1,6 @@
+import { useId } from 'react'
+import { help } from '../help'
+import { Help } from './Help'
 import type { GlobalParams, ScenarioParams } from '../types'
 import { issues, minimum, purchase } from '../validation'
 import { Field } from './Fields'
@@ -17,13 +20,15 @@ export default function ScenarioCard({
   remove?: () => void
   color: string
 }) {
+  const id = useId()
   const field = (
-    k: keyof ScenarioParams,
+    k: Exclude<keyof ScenarioParams, 'id'>,
     label: string,
     min = 0,
     max = 1e9,
   ) => (
     <Field
+      text={help[k]}
       label={label}
       value={Number(s[k])}
       min={min}
@@ -32,41 +37,52 @@ export default function ScenarioCard({
       onChange={(v) => update({ [k]: v })}
     />
   )
-  const check = (k: keyof ScenarioParams, label: string) => (
-    <label>
-      <input
-        type="checkbox"
-        checked={Boolean(s[k])}
-        onChange={(e) => update({ [k]: e.target.checked })}
-      />
-      {label}
-    </label>
+  const check = (k: Exclude<keyof ScenarioParams, 'id'>, label: string) => (
+    <div className="field-title">
+      <label>
+        <input
+          aria-describedby={id + k}
+          type="checkbox"
+          checked={Boolean(s[k])}
+          onChange={(e) => update({ [k]: e.target.checked })}
+        />
+        {label}
+      </label>
+      <Help id={id + k} label={label} text={help[k]} />
+    </div>
   )
   const { price, premium, tax, upfront, loan } = purchase(g, s)
   const rent = s.kind === 'rent'
   return (
     <article className="panel" style={{ borderTop: '4px solid ' + color }}>
-      <input
-        aria-label="Option name"
-        className="name"
-        value={s.name}
-        maxLength={40}
-        onChange={(e) => update({ name: e.target.value })}
-      />
-      <label>
-        Housing option
-        <select
-          value={s.kind}
-          onChange={(e) =>
-            update({ kind: e.target.value as ScenarioParams['kind'] })
-          }
-        >
-          <option value="fixed">Fixed rate</option>
-          <option value="variable">Variable · adjustable payment</option>
-          <option value="level">Variable · fixed payment</option>
-          <option value="rent">Rent & invest</option>
-        </select>
-      </label>
+      <div className="field-title">
+        <input
+          aria-describedby={id + 'name'}
+          aria-label="Option name"
+          className="name"
+          value={s.name}
+          maxLength={40}
+          onChange={(e) => update({ name: e.target.value })}
+        />
+        <Help id={id + 'name'} label="Option name" text={help.name} />
+      </div>
+      <div className="field-title">
+        <label htmlFor={id}>Housing option</label>
+        <Help id={id + 'kind'} label="Housing option" text={help.kind} />
+      </div>
+      <select
+        id={id}
+        aria-describedby={id + 'kind'}
+        value={s.kind}
+        onChange={(e) =>
+          update({ kind: e.target.value as ScenarioParams['kind'] })
+        }
+      >
+        <option value="fixed">Fixed rate</option>
+        <option value="variable">Variable · adjustable payment</option>
+        <option value="level">Variable · fixed payment</option>
+        <option value="rent">Rent & invest</option>
+      </select>
       {rent ? (
         <div className="fields">
           {field('rent', 'Rent ($/mo)')}

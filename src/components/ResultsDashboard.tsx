@@ -17,7 +17,7 @@ type Metric = keyof typeof metrics
 const breakdown: [string, keyof Row][] = [
   ['Monthly housing at horizon', 'outflow'],
   ['Peak monthly housing', 'peak'],
-  ['Monthly surplus at horizon', 'surplus'],
+  ['Left after housing at horizon ($/mo)', 'surplus'],
   ['Home value', 'home'],
   ['Mortgage balance', 'debt'],
   ['HELOC balance', 'line'],
@@ -34,7 +34,7 @@ const breakdown: [string, keyof Row][] = [
   ['Sale costs', 'saleCost'],
   ['Unrecoverable incl. sale', 'sunk'],
   ['Net worth', 'wealth'],
-  ['After sale incl. reserve', 'afterSale'],
+  ['After sale incl. cash set aside', 'afterSale'],
 ]
 export default function ResultsDashboard({
   globalParams: g,
@@ -122,6 +122,10 @@ export default function ResultsDashboard({
                   · {money(rows[0].outflow)}/mo initially ·{' '}
                   {money(purchase(g, s).upfront)} upfront
                 </p>
+                <p>
+                  {rows[0].surplus < 0 ? 'Shortfall' : 'Left'} after housing in
+                  month 1 · {money(Math.abs(rows[0].surplus))}
+                </p>
                 {s.kind !== 'rent' && (
                   <p>Initial mortgage payment {money(rows[0].instalment)}/mo</p>
                 )}
@@ -133,7 +137,8 @@ export default function ResultsDashboard({
                 )}
                 {last.gapMonth > 0 && (
                   <small>
-                    Over budget from month {last.gapMonth} · withdrawals needed
+                    First housing shortfall in month {last.gapMonth} ·
+                    withdrawals needed
                   </small>
                 )}
                 {last.depleted > 0 && (
@@ -182,9 +187,9 @@ export default function ResultsDashboard({
                 <Projection data={data} plans={plans} years={g.years} />
               </Suspense>
               <p>
-                After sale includes investments, reserve and home equity less
-                exit costs. Renting has no home equity or sale costs. Cash flow
-                shows gross monthly housing expenses.
+                After sale includes investments, cash set aside and home equity
+                less exit costs. Renting has no home equity or sale costs. Cash
+                flow shows gross monthly housing expenses.
               </p>
             </>
           )}

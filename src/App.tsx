@@ -81,15 +81,13 @@ export default function App() {
                       reserve: 0,
                       budget: 0,
                     },
-                    scenarios: fresh.scenarios
-                      .slice(0, 2)
-                      .map((s) => ({
-                        ...s,
-                        downPayment: 0,
-                        transfer: 0,
-                        moving: 0,
-                        closing: 0,
-                      })),
+                    scenarios: fresh.scenarios.slice(0, 2).map((s) => ({
+                      ...s,
+                      downPayment: 0,
+                      transfer: 0,
+                      moving: 0,
+                      closing: 0,
+                    })),
                   })
                 }
               }}
@@ -200,11 +198,12 @@ export default function App() {
             payment. Residual debt is due at maturity. Actual lender terms vary.
           </p>
           <p>
-            Annual costs rise on each anniversary. The budget stays flat.
-            Returns accrue before monthly deposits. Gaps reduce investments,
-            then count as unfunded deficits without financing charges. Eligible
-            HELOC refunds are invested at year end. No investment liquidation
-            taxes or principal residence gains taxes are modelled.
+            Annual costs rise on each anniversary. The monthly amount before
+            housing stays flat. Returns accrue before monthly deposits. Gaps
+            reduce investments, then count as unfunded deficits without
+            financing charges. Eligible HELOC refunds are invested at year end.
+            No investment liquidation taxes or principal residence gains taxes
+            are modelled.
           </p>
           <a href="https://www.canada.ca/en/financial-consumer-agency/services/mortgages/down-payment.html">
             FCAC down payments

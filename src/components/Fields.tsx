@@ -1,13 +1,16 @@
-import { useState } from 'react'
+import { Help } from './Help'
+import { useId, useState } from 'react'
 
 export function Field({
   label,
+  text,
   value,
   onChange,
   min = 0,
   max = 1e9,
   integer = false,
 }: {
+  text: string
   label: string
   value: number
   onChange: (n: number) => void
@@ -15,6 +18,7 @@ export function Field({
   max?: number
   integer?: boolean
 }) {
+  const id = useId()
   const [draft, set] = useState<string | null>(null)
   const invalid =
     draft !== null &&
@@ -24,9 +28,14 @@ export function Field({
       +draft > max ||
       (integer && !Number.isInteger(+draft)))
   return (
-    <label>
-      {label}
+    <div>
+      <div className="field-title">
+        <label htmlFor={id}>{label}</label>
+        <Help id={id + '-tip'} label={label} text={text} />
+      </div>
       <input
+        id={id}
+        aria-describedby={id + '-tip'}
         type="number"
         min={min}
         max={max}
@@ -46,6 +55,6 @@ export function Field({
           value retained.
         </small>
       )}
-    </label>
+    </div>
   )
 }

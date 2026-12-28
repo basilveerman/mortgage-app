@@ -1,3 +1,6 @@
+import { useId } from 'react'
+import { help } from '../help'
+import { Help } from './Help'
 import type { GlobalParams } from '../types'
 import { Field } from './Fields'
 export default function GlobalParamsPanel({
@@ -7,8 +10,10 @@ export default function GlobalParamsPanel({
   g: GlobalParams
   update: (p: Partial<GlobalParams>) => void
 }) {
+  const id = useId()
   const field = (k: keyof GlobalParams, label: string, min = 0, max = 1e9) => (
     <Field
+      text={help[k]}
       label={label}
       value={Number(g[k])}
       min={min}
@@ -23,13 +28,14 @@ export default function GlobalParamsPanel({
       <div className="fields">
         {field('homePrice', 'Home price ($)')}
         {field('capital', 'Starting cash ($)')}
-        {field('reserve', 'Cash reserve ($)')}
-        {field('budget', 'Monthly budget ($)')}
+        {field('reserve', 'Cash set aside ($)')}
+        {field('budget', 'Before housing ($/mo)')}
         {field('years', 'Horizon (years)', 1, 30)}
       </div>
       <p>
-        Budget is take-home income left after non-housing expenses. Unused funds
-        are invested monthly. The reserve stays in cash.
+        For “Before housing”, enter monthly take-home pay minus non-housing
+        expenses. Each option subtracts its own housing costs and invests what’s
+        left. Cash set aside stays untouched.
       </p>
       <details>
         <summary>Market, tax & eligibility assumptions</summary>
@@ -41,14 +47,22 @@ export default function GlobalParamsPanel({
           {field('taxRate', 'Marginal tax (%)', 0, 100)}
           {field('premiumTax', 'Tax on premium (%)', 0, 100)}
         </div>
-        <label>
-          <input
-            type="checkbox"
-            checked={g.firstBuyer}
-            onChange={(e) => update({ firstBuyer: e.target.checked })}
-          />{' '}
-          Eligible first-time buyer
-        </label>
+        <div className="field-title">
+          <label>
+            <input
+              aria-describedby={id}
+              type="checkbox"
+              checked={g.firstBuyer}
+              onChange={(e) => update({ firstBuyer: e.target.checked })}
+            />{' '}
+            Eligible first-time buyer
+          </label>
+          <Help
+            id={id}
+            label="Eligible first-time buyer"
+            text={help.firstBuyer}
+          />
+        </div>
         <p>
           Enter investment returns after taxes and fees. A permanent shock from
           year two affects variable rates, HELOCs and future renewals, floored
