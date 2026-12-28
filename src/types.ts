@@ -48,11 +48,4 @@ export interface AppState {
   scenarios: ScenarioParams[]
 }
 
-export const colors = [
-  '#126854',
-  '#4058ba',
-  '#b45518',
-  '#903e85',
-  '#007b96',
-  '#795236',
-]
+export const colors = Array.from({ length: 6 }, (_, i) => `var(--series-${i})`)

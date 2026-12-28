@@ -5,6 +5,29 @@ import ScenarioCard from './components/ScenarioCard'
 import ResultsDashboard from './components/ResultsDashboard'
 import { colors, type ScenarioParams } from './types'
 
+function ThemePicker() {
+  return (
+    <select
+      aria-label="Colour theme"
+      title="Colour theme"
+      className="theme"
+      defaultValue={document.documentElement.dataset.theme ?? 'system'}
+      onChange={({ target: { value } }) => {
+        document.documentElement.dataset.theme = value
+        try {
+          localStorage.setItem('housing-theme', value)
+        } catch {
+          // The selection still applies to this page.
+        }
+      }}
+    >
+      <option value="system">◐ System</option>
+      <option value="light">☀ Light</option>
+      <option value="dark">☾ Dark</option>
+    </select>
+  )
+}
+
 export default function App() {
   const { state, set } = useAppState()
   const { globalParams: g, scenarios } = state
@@ -41,6 +64,7 @@ export default function App() {
             Housing planner
           </b>
           <nav>
+            <ThemePicker />
             <button
               onClick={() => {
                 if (
