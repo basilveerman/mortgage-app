@@ -37,7 +37,7 @@ export function issues(g: GlobalParams, s: ScenarioParams) {
   const errors: string[] = []
   if (!s.name.trim()) errors.push('Name this option.')
   if (upfront + g.reserve > g.capital)
-    errors.push('Cash needed plus reserve exceeds starting cash.')
+    errors.push('Cash needed plus cash set aside exceeds starting cash.')
   if (s.kind === 'rent') return errors
   if (!price) errors.push('Enter a purchase price.')
   if (s.downPayment > price) errors.push('Down payment exceeds price.')

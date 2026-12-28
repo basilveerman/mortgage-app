@@ -310,3 +310,44 @@ tr:nth-child(even) {
     gap: 5px;
   }
 }
+.field-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fields > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.help {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.help button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 13px;
+  color: var(--accent);
+  cursor: help;
+}
+.help [popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(310px, 100vw - 16px);
+  padding: 12px 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 6px 22px #0003;
+}
+.fields .field-title {
+  flex: 1;
+  align-items: end;
+}
